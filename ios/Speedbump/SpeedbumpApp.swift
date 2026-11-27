@@ -6,6 +6,9 @@ import UserNotifications
 struct SpeedbumpApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var router = WallRouter.shared
+    #if NATIVE_PROTECTION
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -14,8 +17,17 @@ struct SpeedbumpApp: App {
                     switch destination {
                     case .gate: GateView()
                     case .wall(let site): WallView(site: site)
+                    #if NATIVE_PROTECTION
+                    case .shield(let site): WallView(site: site, fromNativeShield: true)
+                    #endif
                     }
                 }
+                #if NATIVE_PROTECTION
+                .onAppear(perform: openRequestedWall)
+                .onChange(of: scenePhase) { phase in
+                    if phase == .active { openRequestedWall() }
+                }
+                #endif
                 .onOpenURL { url in
                     // speedbump://gate or speedbump://wall?site=instagram
                     if url.host == "gate" {
@@ -29,16 +41,31 @@ struct SpeedbumpApp: App {
                 }
         }
     }
+
+    #if NATIVE_PROTECTION
+    private func openRequestedWall() {
+        let protection = NativeProtection()
+        if let site = protection.takeRequestedWall() ?? protection.activeShieldSite() {
+            router.destination = .shield(site)
+        }
+    }
+    #endif
 }
 
 enum Destination: Identifiable {
     case gate
     case wall(Site)
+    #if NATIVE_PROTECTION
+    case shield(Site)
+    #endif
 
     var id: String {
         switch self {
         case .gate: return "gate"
         case .wall(let site): return site.rawValue
+        #if NATIVE_PROTECTION
+        case .shield(let site): return "shield-\(site.rawValue)"
+        #endif
         }
     }
 }
@@ -81,9 +108,9 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Without a paid Apple developer account, iOS won't let Speedbump close Reels or Shorts once you're inside an app. It can put a wall in front of Instagram, and alert you if you reach Reels or Shorts.")
-                }
+                #if NATIVE_PROTECTION
+                NativeProtectionSection()
+                #else
                 Section("Put a wall in front of Instagram") {
                     Text("1. Open Shortcuts, tap Automation, then +")
                     Text("2. Choose App, select Instagram, and leave Is Opened on")
@@ -93,12 +120,21 @@ struct SetupView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Section("Alert me in Reels and Shorts") {
+                #endif
+                Section("Screen monitoring") {
                     if !notificationsAllowed {
-                        Button("Allow notifications") { requestNotifications() }
+                        Button("Allow fallback alerts") { requestNotifications() }
                     }
+                    #if NATIVE_PROTECTION
+                    if #available(iOS 27.0, *) {
+                        ScreenCaptureButton()
+                    } else {
+                        BroadcastButton()
+                    }
+                    #else
                     BroadcastButton()
-                    Text("Your screen is read on this phone and never saved or sent. You'll need to start this again after locking your phone. In Settings, under Notifications, turn on Screen Sharing so alerts can appear.")
+                    #endif
+                    Text("Speedbump reads the screen on your phone. It never saves or uploads frames. If monitoring stops after locking your phone, start it again. To receive fallback alerts during monitoring, enable Screen Sharing under Settings, Notifications.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if let last = store.lastFrameAt {
@@ -108,9 +144,9 @@ struct SetupView: View {
                 }
                 Section("Sections") {
                     Toggle(Site.instagram.sectionName, isOn: $instagram)
-                        .onChange(of: instagram) { store.setEnabled(.instagram, $0) }
+                        .onChange(of: instagram) { setEnabled(.instagram, $0) }
                     Toggle(Site.youtube.sectionName, isOn: $youtube)
-                        .onChange(of: youtube) { store.setEnabled(.youtube, $0) }
+                        .onChange(of: youtube) { setEnabled(.youtube, $0) }
                 }
                 Section("To get past the wall") {
                     Picker("Friction", selection: $mode) {
@@ -123,16 +159,27 @@ struct SetupView: View {
                     }
                     .onChange(of: unlockMinutes) { store.unlockMinutes = $0 }
                 }
-                Section("In Safari") {
-                    Text("For a real block and hidden counts, use instagram.com and youtube.com in Safari. Turn on Speedbump under Settings, Apps, Safari, Extensions.")
+                Section("Instagram counts") {
+                    Link("Open Instagram", destination: Site.instagram.appURL)
+                    Text("In Instagram, open your profile menu, search for Like and share counts, then switch on Hide like & share counts.")
+                    Text("Instagram manages that setting. Speedbump’s additional count filters, including followers and views, are available in the Safari extension.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Section("What iPhone can't do") {
-                    Text("Speedbump can't hide counts inside the Instagram app, and it can't detect WeChat Channels. In WeChat, try Me, Settings, General, Manage Discover to turn Channels off.")
+                Section("Safari extension") {
+                    Text("To use Speedbump on instagram.com and youtube.com, enable it under Settings, Apps, Safari, Extensions.")
                 }
             }
             .navigationTitle("Speedbump")
             .task { await refreshNotifications() }
         }
+    }
+
+    private func setEnabled(_ site: Site, _ enabled: Bool) {
+        store.setEnabled(site, enabled)
+        #if NATIVE_PROTECTION
+        if !enabled { NativeProtection().clear(site) }
+        #endif
     }
 
     private func requestNotifications() {

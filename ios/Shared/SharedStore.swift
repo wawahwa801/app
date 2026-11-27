@@ -6,9 +6,13 @@ enum FrictionMode: String { case wait, aime }
 struct SharedStore {
     private let defaults: UserDefaults
 
-    init() {
+    static var appGroupDefaults: UserDefaults? {
         let group = Bundle.main.object(forInfoDictionaryKey: "SpeedbumpAppGroup") as? String
-        defaults = group.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+        return group.flatMap { UserDefaults(suiteName: $0) }
+    }
+
+    init() {
+        defaults = Self.appGroupDefaults ?? .standard
     }
 
     init(defaults: UserDefaults) {
@@ -42,16 +46,11 @@ struct SharedStore {
         defaults.set(until, forKey: "unlockedUntil_\(site.rawValue)")
     }
 
-    var policyState: PolicyState {
-        get {
-            defaults.data(forKey: "policy").flatMap { try? JSONDecoder().decode(PolicyState.self, from: $0) } ?? PolicyState()
-        }
-        nonmutating set {
-            defaults.set(try? JSONEncoder().encode(newValue), forKey: "policy")
-        }
+    func removeStoredDetectionState() {
+        defaults.removeObject(forKey: "policy")
     }
 
-    /// When the extension last processed a frame, so the app can show whether it's running.
+    /// When monitoring last processed a frame, so the app can show whether it's running.
     var lastFrameAt: Date? {
         get { defaults.object(forKey: "lastFrameAt") as? Date }
         nonmutating set { defaults.set(newValue, forKey: "lastFrameAt") }

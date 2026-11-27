@@ -18,6 +18,10 @@ struct WallView: View {
     let site: Site
     var title: String?
     var onBack: (() -> Void)?
+    #if NATIVE_PROTECTION
+    var fromNativeShield = false
+    @State private var inboxFailed = false
+    #endif
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     private let store = SharedStore()
@@ -31,11 +35,20 @@ struct WallView: View {
                 case .aime: AimeWall(onDone: unlock)
                 }
                 Button {
-                    onBack?() ?? dismiss()
+                    goBack()
                 } label: {
                     Text("Go back").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                #if NATIVE_PROTECTION
+                if fromNativeShield && site == .instagram {
+                    Button("Open Instagram inbox") { openInbox() }
+                    if inboxFailed {
+                        Text("Couldn’t open the inbox. Go back, then open Instagram and tap Messages.")
+                            .foregroundStyle(.red)
+                    }
+                }
+                #endif
                 Text("Opens for \(store.unlockMinutes) min once you get through.")
                     .font(.footnote)
             }
@@ -44,8 +57,27 @@ struct WallView: View {
         .interactiveDismissDisabled()
     }
 
+    private func goBack() {
+        #if NATIVE_PROTECTION
+        if fromNativeShield { NativeProtection().leave(site) }
+        #endif
+        if let onBack { onBack() } else { dismiss() }
+    }
+
+    #if NATIVE_PROTECTION
+    private func openInbox() {
+        NativeProtection().leave(.instagram)
+        openURL(URL(string: "instagram://direct-inbox")!) { opened in
+            if opened { dismiss() } else { inboxFailed = true }
+        }
+    }
+    #endif
+
     private func unlock() {
         store.unlock(site)
+        #if NATIVE_PROTECTION
+        NativeProtection().clear(site)
+        #endif
         // The Shortcuts automation fires again here, finds the section unlocked, and does nothing.
         openURL(site.appURL)
         dismiss()

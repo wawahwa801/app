@@ -21,6 +21,11 @@ final class ClassifierTests: XCTestCase {
         XCTAssertEqual(result.kind, .directMessages)
     }
 
+    func testAnOrdinaryCommentFieldDoesNotShieldInstagram() {
+        let result = ScreenClassifier.classify([box("Add comment…", 0.1, 0.9)])
+        XCTAssertEqual(result.kind, .other)
+    }
+
     func testCommentsOverAReelAreNotAReel() {
         let result = ScreenClassifier.classify([box("Comments", 0.4, 0.3), box("Add a comment…", 0.1, 0.9)])
         XCTAssertEqual(result.kind, .other)

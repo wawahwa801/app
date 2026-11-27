@@ -4,8 +4,10 @@ final class GateFlowTests: XCTestCase {
     func testSetupScreenExplainsAutomation() {
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Put a wall in front of Instagram".uppercased()].waitForExistence(timeout: 10)
-            || app.staticTexts["Put a wall in front of Instagram"].exists)
+        let setup = app.staticTexts.matching(NSPredicate(
+            format: "label IN[c] %@", ["Put a wall in front of Instagram", "Block in the native apps"]
+        )).firstMatch
+        XCTAssertTrue(setup.waitForExistence(timeout: 10))
         attach(app, "setup")
         app.swipeUp()
         XCTAssertTrue(app.buttons["Start watching my screen"].waitForExistence(timeout: 10))

@@ -10,6 +10,9 @@ struct InstagramGateIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        #if NATIVE_PROTECTION
+        if NativeProtection().isConfigured(for: .instagram) { return .result() }
+        #endif
         guard !SharedStore().isAllowed(.instagram), systemContext.currentMode.canContinueInForeground else {
             return .result()
         }

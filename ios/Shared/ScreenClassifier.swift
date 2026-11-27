@@ -52,9 +52,13 @@ enum ScreenClassifier {
         if isCommentSheet(boxes) { return Observation(kind: .other) }
 
         let hasReelsHeading = boxes.contains { normalized($0.text) == "reels" && $0.y < 0.15 }
-        let hasReelControls = boxes.contains { normalized($0.text).hasPrefix("add comment") && $0.y > 0.8 }
-        if hasReelsHeading || hasReelControls {
-            return Observation(kind: .shortForm(.instagram), isFeed: hasReelsHeading, author: reelAuthor(boxes))
+        let hasCommentPrompt = boxes.contains {
+            let text = normalized($0.text)
+            return $0.y > 0.8 && (text == "add comment" || text == "add a comment")
+        }
+        let author = reelAuthor(boxes)
+        if hasReelsHeading || (hasCommentPrompt && author != nil) {
+            return Observation(kind: .shortForm(.instagram), isFeed: hasReelsHeading, author: author)
         }
         return Observation(kind: .other)
     }

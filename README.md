@@ -4,24 +4,18 @@ Speedbump puts friction in front of short-video feeds. You can still get in, but
 
 ## What works where
 
-iOS gives apps no way to change or inspect another app's screens directly. Screen Time can only shield a whole app, which would also block Instagram DMs and long YouTube videos. So the iPhone version has three parts:
+The iPhone Screen Time build can detect Reels and Shorts in the installed Instagram and YouTube apps and shield the app that showed them. The shield opens Speedbump's wait or AIME challenge. After the challenge, Speedbump returns to the native app. Screen Time covers the whole selected app while the shield is active. See [Native iPhone setup](#native-iphone-setup) for signing, setup, and device checks.
 
-- **Safari extension:** a real block on instagram.com and youtube.com.
-- **Wall on opening Instagram (iOS 26 or later):** a Shortcuts automation shows a Speedbump screen whenever Instagram opens. **Messages** opens your DMs in Safari, where Reels are walled. **Full Instagram** goes through the wall, then opens the real app for the time you chose. It walls the whole app, not just the Reels tab, and deleting the automation removes it.
-- **Screen broadcast (experimental):** reads your screen on the phone to notice Reels and Shorts in the real apps. With a free Apple ID it can only keep alerting you, because closing or shielding an app needs Apple's Family Controls capability, which requires a paid developer account.
-
-| | Android | iPhone, Safari | iPhone, real apps |
+| | Android | iPhone, native Screen Time build | iPhone, Safari |
 |---|---|---|---|
-| Instagram Reels | Block | Block | Wall on opening the app, then alerts |
-| YouTube Shorts | Block | Block | Alerts only |
-| WeChat Channels | Block | Not possible | Not detected |
+| Instagram Reels | Block | Detect, then shield Instagram | Block |
+| YouTube Shorts | Block | Detect, then shield YouTube | Block |
+| WeChat Channels | Block | Outside iPhone support | Outside iPhone support |
 | Wait or AIME wall | Yes | Yes | Yes |
-| Hide Instagram counts | Yes | Yes | Not possible |
-| Reels sent in a DM still play | Yes | Yes | Through Messages, or with a weaker swipe check in the app |
+| Hide Instagram counts | Yes | Instagram's own like and share setting | Likes, views and followers |
+| Reels sent in a DM still play | Yes | Best-effort, based on recent chat and visible author | Yes |
 
-YouTube and WeChat have no wall on opening, because it would also interrupt long videos and chats. Use YouTube's Shorts feed limit or youtube.com in Safari, and try WeChat's Manage Discover setting to turn Channels off.
-
-The broadcast's detection rules have never been checked against real screens. They're in `ios/Shared/ScreenClassifier.swift`. It can only notice a swipe to a new reel when the "Follow" button shows the author's name beside it.
+The standard iPhone build retains the Shortcuts gate and broadcast alerts. Its optional **Messages** gate opens Safari. The Screen Time build can start in Instagram itself, with no Shortcuts automation or Safari session. The OCR rules use English display text and still need calibration against current on-device layouts. In particular, the detector can distinguish a swipe away from a reel sent in a DM only when it can read the author.
 
 ## How it behaves
 
@@ -37,7 +31,7 @@ The broadcast's detection rules have never been checked against real screens. Th
 
 The Android app has no internet permission and reads only Instagram, YouTube and WeChat. It saves your settings and a small amount of navigation state, which holds a hash of a reel's author and never the name. The Safari extension runs only on instagram.com and youtube.com and makes no network requests of its own.
 
-While it's running, the iPhone screen broadcast can see everything on your screen, including messages and anything you type. Speedbump reads the text from one frame every 1.5 seconds on the phone, then discards it. It saves no frames or text, and it sends nothing anywhere. Stop the broadcast from Control Center or the red status indicator whenever you want.
+While iPhone screen monitoring is active, the capture can see everything on your display, including messages and anything you type. Speedbump reads up to one frame every 1.5 seconds on the phone. Frames and recognized text stay in memory during the monitoring session, and Speedbump sends nothing anywhere. You can stop monitoring from the system capture indicator or, on iOS 27, from Speedbump.
 
 ## Android setup
 
@@ -62,7 +56,28 @@ The in-app rules rely on the view ids and activity names these apps use today, a
 
 Google Play restricts Accessibility Service use, so check its current policy before publishing there.
 
-## iPhone setup
+## Native iPhone setup
+
+Use Xcode 27 or later, an iPhone on iOS 26.5 or later, and an Apple Developer Program team with the Family Controls development capability. Apple requires a separate [distribution entitlement](https://developer.apple.com/documentation/FamilyControls/requesting-the-family-controls-entitlement) for distribution.
+
+1. Generate the Screen Time build with XcodeGen.
+
+   ```sh
+   cd ios
+   xcodegen --spec project-native.yml
+   open SpeedbumpNative.xcodeproj
+   ```
+
+2. Use your team and a unique bundle prefix in `Signing.xcconfig`. Sign all five targets with the same team. The app, broadcast extension, and shield action extension need the same App Group. The app, broadcast extension, and both shield extensions need Family Controls.
+3. Run the **Speedbump** scheme on the iPhone. In Speedbump, tap **Allow Screen Time access**, then **Choose Instagram**. Expand the Social category and select the individual Instagram app. Leave **Screen Time shields** on. To protect Shorts too, select the individual YouTube app in its own picker.
+4. Tap **Start watching my screen** and allow full-display capture on iOS 27 or confirm the Speedbump broadcast on iOS 26.5. The regular Instagram icon now opens Instagram normally. Remove any old Instagram-open Shortcuts automation from the standard build if you no longer need it.
+5. Open the Instagram inbox and browse normally. Then open the Reels feed and wait for two screen samples. Tap **Open Speedbump** on the system shield, finish the challenge and confirm Instagram opens. Check that Reels can trigger the shield again after the unlock expires. Also test **Leave app**, **Open Instagram inbox**, stopping screen monitoring, and disabling Reels while shielded. In YouTube, test Shorts and a regular video separately.
+
+The inbox button uses Instagram's undocumented native deep link. If it stops working, go back and open Instagram from its icon. If a capture session is interrupted and a shield remains, open Speedbump and tap **Go back** on the challenge, or turn off **Screen Time shields**.
+
+In the official Instagram app, hide likes and shares using **Profile → menu → Like and share counts → Hide like & share counts**. iOS screen capture provides pixels for detection, while Screen Time provides a whole-app shield. Neither API can cover individual counters in another app. Speedbump's follower and view filters are available in Safari.
+
+## Standard iPhone setup
 
 Requires a Mac with Xcode, an iPhone, a USB cable and an Apple ID. A free Apple ID works, but the app stops opening after 7 days until you press **Run** in Xcode again. Free accounts also limit how many apps and app IDs you can use, and each extension may count toward those limits. The wall in front of Instagram needs iOS 26 or later.
 
@@ -93,6 +108,8 @@ Apps can't create automations themselves, so this step is manual.
 2. Choose **App**, select Instagram, and leave **Is Opened** on.
 3. Choose **Run Immediately**, and turn off **Notify When Run**.
 4. Tap **New Blank Automation**, and add **Check Instagram Speedbump**.
+
+Use the same app-open trigger and intent in the iOS 27 Shortcuts editor if the steps or button names differ.
 
 The Messages button opens Safari through an undocumented `x-safari-https://` link, which could stop working in a future iOS update.
 

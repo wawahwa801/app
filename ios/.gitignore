@@ -7,3 +7,10 @@ BroadcastExtension/Broadcast.entitlements
 xcuserdata/
 DerivedData/
 build/
+Speedbump/SpeedbumpNative.entitlements
+BroadcastExtension/BroadcastNative.entitlements
+ShieldAction/Info.plist
+ShieldAction/ShieldAction.entitlements
+ShieldConfiguration/Info.plist
+ShieldConfiguration/ShieldConfiguration.entitlements
+NativeProtection/AppInfo.plist

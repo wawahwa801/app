@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import Vision
 
@@ -36,12 +37,33 @@ enum FrameReader {
         )
     }
 
+    static func recognizeText(in frame: CVPixelBuffer) throws -> [TextBox] {
+        // ReplayKit typically supplies a grayscale luma plane. ScreenCaptureKit may supply BGRA.
+        guard CVPixelBufferIsPlanar(frame) else {
+            return try recognizeText(using: VNImageRequestHandler(cvPixelBuffer: frame, options: [:]))
+        }
+        guard CVPixelBufferLockBaseAddress(frame, .readOnly) == kCVReturnSuccess else { return [] }
+        defer { CVPixelBufferUnlockBaseAddress(frame, .readOnly) }
+        guard let luma = CVPixelBufferGetBaseAddressOfPlane(frame, 0),
+              let image = grayscaleImage(
+                bytes: luma,
+                width: CVPixelBufferGetWidthOfPlane(frame, 0),
+                height: CVPixelBufferGetHeightOfPlane(frame, 0),
+                bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(frame, 0)
+              ) else { return [] }
+        return try recognizeText(in: image)
+    }
+
     static func recognizeText(in image: CGImage) throws -> [TextBox] {
+        try recognizeText(using: VNImageRequestHandler(cgImage: image, options: [:]))
+    }
+
+    private static func recognizeText(using handler: VNImageRequestHandler) throws -> [TextBox] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .fast
         request.usesLanguageCorrection = false
         request.recognitionLanguages = ["en-US"]
-        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        try handler.perform([request])
         return (request.results ?? []).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
             // Vision's origin is at the bottom left.
