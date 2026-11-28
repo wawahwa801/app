@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-require("../SafariExtension/Resources/rules.js");
+require("../../WebExtension/rules.js");
 const R = globalThis.SpeedbumpRules;
 
 function walk(paths) {

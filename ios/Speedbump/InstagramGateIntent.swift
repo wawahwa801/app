@@ -1,11 +1,11 @@
 import AppIntents
 
 /// The Shortcuts action behind the wall. The "When Instagram is opened" automation runs it each
-/// time, including when Speedbump reopens Instagram, so it must stay silent during an unlock.
+/// time, including when Tendere reopens Instagram, so it must stay silent during an unlock.
 @available(iOS 26.0, *)
 struct InstagramGateIntent: AppIntent {
-    static let title: LocalizedStringResource = "Check Instagram Speedbump"
-    static let description = IntentDescription("Shows the Speedbump screen if Instagram isn't unlocked.")
+    static let title: LocalizedStringResource = "Check Instagram with Tendere"
+    static let description = IntentDescription("Shows the Tendere screen if Instagram isn't unlocked.")
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
     @MainActor

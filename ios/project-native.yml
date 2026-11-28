@@ -11,13 +11,18 @@ targets:
       - Shared
       - path: ../shared/aime-problems.json
         buildPhase: resources
+      - ../shared/SpeedbumpStyle.swift
+      - path: ../WebExtension/Sacramento-Regular.ttf
+        buildPhase: resources
+      - path: ../WebExtension/Sacramento-OFL.txt
+        buildPhase: resources
       - NativeProtection/NativeProtection.swift
       - NativeProtection/NativeProtectionSection.swift
       - NativeProtection/ScreenCaptureButton.swift
     info:
       path: NativeProtection/AppInfo.plist
       properties:
-        NSScreenCaptureUsageDescription: Speedbump recognizes short-video screens on your device. It does not record or upload your screen.
+        NSScreenCaptureUsageDescription: Tendere recognizes short-video screens on your device. It does not record or upload your screen.
         UIBackgroundModes: [screen-capture]
     settings:
       base:

@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val displayFontAssets = layout.buildDirectory.dir("generated/displayFontAssets")
+val copyDisplayFont by tasks.registering(Sync::class) {
+    from(rootProject.file("../WebExtension")) {
+        include("Sacramento-Regular.ttf", "Sacramento-OFL.txt")
+    }
+    into(displayFontAssets)
+}
+
 android {
     namespace = "app.speedbump"
     compileSdk = 36
@@ -21,7 +29,10 @@ android {
     }
     kotlin { jvmToolchain(17) }
     buildFeatures { compose = true }
+    sourceSets.getByName("main").assets.srcDir(displayFontAssets)
 }
+
+tasks.named("preBuild") { dependsOn(copyDisplayFont) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))

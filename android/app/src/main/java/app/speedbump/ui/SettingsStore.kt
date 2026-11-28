@@ -15,6 +15,8 @@ data class Settings(
     val hiddenMetrics: Set<MetricKind>,
 )
 
+data class Statistics(val clicksPrevented: Long, val problemsSolved: Long)
+
 class SettingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("speedbump", Context.MODE_PRIVATE)
 
@@ -34,6 +36,18 @@ class SettingsStore(context: Context) {
 
     fun unlock(app: TargetApp, nowMs: Long) =
         prefs.edit().putLong("unlockedUntil_${app.name}", nowMs + load().unlockMinutes * 60_000L).apply()
+
+    fun statistics() = Statistics(
+        clicksPrevented = prefs.getLong("statistics.prevented", 0),
+        problemsSolved = prefs.getLong("statistics.solved", 0),
+    )
+
+    // Activity callbacks run on the same main thread.
+    fun recordPrevented() = increment("statistics.prevented")
+    fun recordSolved() = increment("statistics.solved")
+
+    private fun increment(key: String) =
+        prefs.edit().putLong(key, prefs.getLong(key, 0) + 1).apply()
 
     fun savePolicyState(app: TargetApp, state: PolicyState) {
         val json = JSONObject()

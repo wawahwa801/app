@@ -23,7 +23,7 @@ struct NativeProtectionSection: View {
                     appPickerRow(.youtube, name: "YouTube", token: youtubeToken)
                     Toggle("Screen Time shields", isOn: $enabled)
                         .onChange(of: enabled) { protection.isEnabled = $0 }
-                    Text("Start screen monitoring below. When Speedbump detects Reels or Shorts, iOS covers that app until you choose how to leave the shield.")
+                    Text("Start screen monitoring below. When Tendere detects Reels or Shorts, iOS covers that app until you choose how to leave the shield.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
@@ -40,12 +40,12 @@ struct NativeProtectionSection: View {
                         }
                     }
                     .disabled(changingAuthorization)
-                    Text("Screen Time lets Speedbump show a shield when it detects Reels or Shorts.")
+                    Text("Screen Time lets Tendere show a shield when it detects Reels or Shorts.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Opening the Speedbump challenge from a Screen Time shield requires iOS 26.5 or later.")
+                Text("Opening the Tendere challenge from a Screen Time shield requires iOS 26.5 or later.")
             }
             if let error {
                 Text(error).font(.footnote).foregroundStyle(.red)

@@ -24,15 +24,17 @@ struct WallView: View {
     #endif
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
+    @State private var completed = false
     private let store = SharedStore()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(title ?? site.sectionName).font(.largeTitle)
+                WallHeader(section: title ?? site.sectionName)
                 switch store.mode {
-                case .wait: WaitWall(onDone: unlock)
-                case .aime: AimeWall(onDone: unlock)
+                case .wait: WaitWall { unlock(solved: false) }
+                case .aime: AimeWall { unlock(solved: true) }
                 }
                 Button {
                     goBack()
@@ -53,7 +55,11 @@ struct WallView: View {
                     .font(.footnote)
             }
             .padding(24)
+            .modifier(SpeedbumpGlass())
+            .padding(18)
         }
+        .background { SpeedbumpBackdrop() }
+        .tint(SpeedbumpPalette.orange(scheme))
         .interactiveDismissDisabled()
     }
 
@@ -73,7 +79,10 @@ struct WallView: View {
     }
     #endif
 
-    private func unlock() {
+    private func unlock(solved: Bool) {
+        guard !completed else { return }
+        completed = true
+        if solved { store.recordProblemSolved() }
         store.unlock(site)
         #if NATIVE_PROTECTION
         NativeProtection().clear(site)
@@ -88,18 +97,35 @@ struct WallView: View {
 struct GateView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingWall = false
     @State private var safariFailed = false
+    @State private var counted = false
 
     // An undocumented Safari link. It keeps instagram.com from reopening the Instagram app.
     private static let messagesURL = URL(string: "x-safari-https://www.instagram.com/direct/inbox/")!
 
     var body: some View {
-        if showingWall {
-            WallView(site: .instagram, title: "Instagram", onBack: { showingWall = false })
-        } else {
+        Group {
+            if showingWall {
+                WallView(site: .instagram, title: "Instagram", onBack: { showingWall = false })
+            } else {
+                gate
+            }
+        }
+        .onAppear {
+            guard !counted else { return }
+            counted = true
+            SharedStore().recordGate()
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showingWall)
+    }
+
+    private var gate: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Instagram").font(.largeTitle)
+                WallHeader(section: "Instagram")
                 Text("What are you here for?")
                 Button {
                     openURL(Self.messagesURL) { opened in
@@ -119,14 +145,30 @@ struct GateView: View {
                     Text("Couldn't open Safari. Open instagram.com/direct/inbox there yourself.")
                         .foregroundStyle(.red)
                 }
-                Text("Messages opens in Safari, where Speedbump walls Reels.")
+                Text("Messages opens in Safari, where Tendere walls Reels.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Not now") { dismiss() }
                     .frame(maxWidth: .infinity)
-                Spacer()
             }
             .padding(24)
+            .modifier(SpeedbumpGlass())
+            .padding(18)
+        }
+        .background { SpeedbumpBackdrop() }
+        .tint(SpeedbumpPalette.orange(scheme))
+    }
+}
+
+private struct WallHeader: View {
+    let section: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SpeedbumpHeading("Tendere")
+            Text(section)
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -134,26 +176,33 @@ struct GateView: View {
 private struct WaitWall: View {
     let onDone: () -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     @State private var end = Date().addingTimeInterval(Double(Friction.waitSeconds))
     @State private var remaining = Friction.waitSeconds
     private let ticker = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Text("Still want to go in? Stay on this screen for a minute.")
-        Text("\(remaining)s").font(.system(size: 64, weight: .light))
+        Text("\(remaining)s")
+            .font(.system(size: 64, weight: .light))
+            .monospacedDigit()
+            .foregroundStyle(SpeedbumpPalette.teal(scheme))
+        ProgressView(value: Double(Friction.waitSeconds - remaining), total: Double(Friction.waitSeconds))
+            .tint(SpeedbumpPalette.teal(scheme))
+            .accessibilityLabel("Time waited")
         Button(action: onDone) {
             Text(remaining == 0 ? "Continue" : "Wait…").frame(maxWidth: .infinity)
         }
             .buttonStyle(.borderedProminent)
             .disabled(remaining > 0)
             .onReceive(ticker) { _ in
+                guard scenePhase == .active else { return }
                 remaining = max(0, Int(end.timeIntervalSinceNow.rounded(.up)))
             }
-            .onChange(of: scenePhase) { phase in
-                // Leaving restarts the minute, so the time can't pass in the background.
-                if phase != .active, remaining > 0 {
-                    end = Date().addingTimeInterval(Double(Friction.waitSeconds))
-                }
+            .onChange(of: scenePhase) { _ in
+                // Rebase on return as well, since the app may have been suspended for a full minute.
+                end = Date().addingTimeInterval(Double(Friction.waitSeconds))
+                remaining = Friction.waitSeconds
             }
     }
 }

@@ -6,13 +6,20 @@ import UserNotifications
 struct SpeedbumpApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var router = WallRouter.shared
+    @Environment(\.colorScheme) private var scheme
     #if NATIVE_PROTECTION
     @Environment(\.scenePhase) private var scenePhase
     #endif
 
     var body: some Scene {
         WindowGroup {
-            SetupView()
+            TabView {
+                SetupView()
+                    .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
+                StatisticsView()
+                    .tabItem { Label("Statistics", systemImage: "chart.bar") }
+            }
+                .tint(SpeedbumpPalette.orange(scheme))
                 .fullScreenCover(item: $router.destination) { destination in
                     switch destination {
                     case .gate: GateView()
@@ -108,6 +115,8 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             List {
+                SpeedbumpHeading("Tendere")
+                    .listRowBackground(Color.clear)
                 #if NATIVE_PROTECTION
                 NativeProtectionSection()
                 #else
@@ -115,8 +124,8 @@ struct SetupView: View {
                     Text("1. Open Shortcuts, tap Automation, then +")
                     Text("2. Choose App, select Instagram, and leave Is Opened on")
                     Text("3. Choose Run Immediately, and turn off Notify When Run")
-                    Text("4. Tap New Blank Automation, and add Check Instagram Speedbump")
-                    Text("Needs iOS 26 or later. Turn on Speedbump for Safari too, so Messages can open there with Reels walled.")
+                    Text("4. Tap New Blank Automation, and add Check Instagram with Tendere")
+                    Text("Needs iOS 26 or later. Turn on Tendere for Safari too, so Messages can open there with Reels walled.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -134,7 +143,7 @@ struct SetupView: View {
                     #else
                     BroadcastButton()
                     #endif
-                    Text("Speedbump reads the screen on your phone. It never saves or uploads frames. If monitoring stops after locking your phone, start it again. To receive fallback alerts during monitoring, enable Screen Sharing under Settings, Notifications.")
+                    Text("Tendere reads the screen on your phone. It never saves or uploads frames. If monitoring stops after locking your phone, start it again. To receive fallback alerts during monitoring, enable Screen Sharing under Settings, Notifications.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if let last = store.lastFrameAt {
@@ -162,15 +171,18 @@ struct SetupView: View {
                 Section("Instagram counts") {
                     Link("Open Instagram", destination: Site.instagram.appURL)
                     Text("In Instagram, open your profile menu, search for Like and share counts, then switch on Hide like & share counts.")
-                    Text("Instagram manages that setting. Speedbump’s additional count filters, including followers and views, are available in the Safari extension.")
+                    Text("Instagram manages that setting. Tendere’s additional count filters, including followers and views, are available in the Safari extension.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 Section("Safari extension") {
-                    Text("To use Speedbump on instagram.com and youtube.com, enable it under Settings, Apps, Safari, Extensions.")
+                    Text("To use Tendere on instagram.com and youtube.com, enable it under Settings, Apps, Safari, Extensions.")
                 }
             }
-            .navigationTitle("Speedbump")
+            .scrollContentBackground(.hidden)
+            .background { SpeedbumpBackdrop() }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
             .task { await refreshNotifications() }
         }
     }
@@ -195,6 +207,45 @@ struct SetupView: View {
     }
 }
 
+private struct StatisticsView: View {
+    @Environment(\.colorScheme) private var scheme
+    private let store = SharedStore()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                TimelineView(.periodic(from: .now, by: 2)) { _ in
+                    VStack(alignment: .leading, spacing: 16) {
+                        SpeedbumpHeading("Statistics")
+                        metric("Clicks prevented", value: store.clicksPrevented, color: SpeedbumpPalette.orange(scheme))
+                        metric("Problems solved", value: store.problemsSolved, color: SpeedbumpPalette.teal(scheme))
+                        Text("Each time Tendere interrupts an opening counts as one click prevented. Safari has its own totals in the extension.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(24)
+                }
+            }
+            .background { SpeedbumpBackdrop() }
+            .navigationTitle("Statistics")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func metric(_ title: String, value: Int, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value.formatted()).font(.system(.largeTitle, weight: .light))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Text(title).font(.headline)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(SpeedbumpGlass())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Apple only lets a broadcast start from its own system picker, which offers no public way to
 /// set a label or to be triggered. So the visible button presses the picker's internal one.
 struct BroadcastButton: View {
@@ -208,7 +259,7 @@ struct BroadcastButton: View {
             }
             .background(PickerHost(picker: picker).frame(width: 1, height: 1).opacity(0.01))
             if failed {
-                Text("Couldn't open the broadcast picker. In Control Center, press and hold Screen Recording, then choose Speedbump.")
+                Text("Couldn't open the broadcast picker. In Control Center, press and hold Screen Recording, then choose Tendere.")
                     .font(.footnote)
                     .foregroundStyle(.red)
             }

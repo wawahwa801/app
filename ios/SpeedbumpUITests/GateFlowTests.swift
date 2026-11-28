@@ -41,9 +41,10 @@ final class GateFlowTests: XCTestCase {
         })
         let answer = shown["answer"] as! Int
 
-        XCTAssertTrue(submit.waitForExistence(timeout: 30), "Lock never ended")
         field.tap()
         field.typeText(String(format: "%03d", answer))
+        let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: submit)
+        wait(for: [ready], timeout: 20)
         submit.tap()
         // The settings screen stays in the hierarchy behind the wall, so wait for the wall to go.
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: submit)
@@ -96,7 +97,7 @@ final class GateFlowTests: XCTestCase {
         proceed.tap()
         // The settings screen behind the wall has its own "Instagram Reels" toggle, so look for
         // text that only the wall and gate show.
-        XCTAssertTrue(app.navigationBars["Speedbump"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20))
         XCTAssertFalse(proceed.exists)
         XCTAssertFalse(app.buttons["Full Instagram"].exists)
         attach(app, "after-unlock")

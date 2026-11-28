@@ -49,7 +49,7 @@ final class ScreenMonitor {
     private func nudge(_ site: Site) {
         let content = UNMutableNotificationContent()
         content.title = "You're in \(site.sectionName)"
-        content.body = "Tap to go through your Speedbump."
+        content.body = "Open Tendere to take a pause."
         content.sound = .default
         content.userInfo = ["site": site.rawValue]
         let request = UNNotificationRequest(identifier: "speedbump-\(site.rawValue)", content: content, trigger: nil)

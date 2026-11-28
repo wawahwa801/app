@@ -13,8 +13,8 @@ TARGETS = [
     ROOT / "shared/aime-problems.json",
     ROOT / "android/app/src/main/assets/aime-problems.json",
 ]
-# Content scripts can't read packaged JSON without exposing it to web pages, so iOS gets a script.
-IOS_TARGET = ROOT / "ios/SafariExtension/Resources/problems.js"
+# The browser extensions load the problems as a content script.
+WEB_TARGET = ROOT / "WebExtension/problems.js"
 
 
 def main() -> None:
@@ -32,7 +32,7 @@ def main() -> None:
     for target in TARGETS:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(payload)
-    IOS_TARGET.write_text(f"globalThis.SPEEDBUMP_PROBLEMS = {payload.rstrip()};\n")
+    WEB_TARGET.write_text(f"globalThis.SPEEDBUMP_PROBLEMS = {payload.rstrip()};\n")
     print(f"{len(bundle)} problems written")
     for problem in bundle:
         print(f"  #{problem['id']:>2} {problem['topic']:<14} answer={problem['answer']:03d}")

@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Speedbump",
+  "name": "Tendere",
   "version": "0.1.0",
   "description": "Adds a wait or a math problem before Reels and Shorts, and hides Instagram counts.",
   "permissions": ["storage"],
-  "action": { "default_popup": "popup.html", "default_title": "Speedbump" },
+  "background": { "service_worker": "statistics.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Tendere" },
   "content_scripts": [
     {
       "matches": ["*://*.instagram.com/*", "*://*.youtube.com/*"],

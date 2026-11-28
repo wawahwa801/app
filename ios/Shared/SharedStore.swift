@@ -5,6 +5,7 @@ enum FrictionMode: String { case wait, aime }
 /// Settings and status shared by the app and the broadcast extension.
 struct SharedStore {
     private let defaults: UserDefaults
+    private static let statisticsLock = NSLock()
 
     static var appGroupDefaults: UserDefaults? {
         let group = Bundle.main.object(forInfoDictionaryKey: "SpeedbumpAppGroup") as? String
@@ -44,6 +45,30 @@ struct SharedStore {
     func unlock(_ site: Site, now: Date = Date()) {
         let until = now.timeIntervalSince1970 + Double(unlockMinutes * 60)
         defaults.set(until, forKey: "unlockedUntil_\(site.rawValue)")
+    }
+
+    var problemsSolved: Int { defaults.integer(forKey: "statistics.solved") }
+
+    var clicksPrevented: Int {
+        defaults.integer(forKey: "statistics.gate") +
+        defaults.integer(forKey: "statistics.shield.app") +
+        defaults.integer(forKey: "statistics.shield.broadcast")
+    }
+
+    func recordProblemSolved() { increment("statistics.solved") }
+
+    func recordGate() { increment("statistics.gate") }
+
+    func recordShield() {
+        // The app and ReplayKit extension can write independently to the same App Group.
+        let source = Bundle.main.bundleURL.pathExtension == "appex" ? "broadcast" : "app"
+        increment("statistics.shield.\(source)")
+    }
+
+    private func increment(_ key: String) {
+        Self.statisticsLock.lock()
+        defer { Self.statisticsLock.unlock() }
+        defaults.set(defaults.integer(forKey: key) + 1, forKey: key)
     }
 
     func removeStoredDetectionState() {

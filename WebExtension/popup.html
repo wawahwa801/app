@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tendere</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header><h1>Tendere</h1></header>
+    <nav role="tablist" aria-label="Tendere">
+      <button id="settings-tab" type="button" role="tab" aria-selected="true" aria-controls="settings">Settings</button>
+      <button id="stats-tab" type="button" role="tab" aria-selected="false" aria-controls="stats" tabindex="-1">Statistics</button>
+    </nav>
+
+    <section id="settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0">
+      <section class="glass">
+        <h2>Sections to block</h2>
+        <label>Instagram Reels <input type="checkbox" id="blockInstagram"></label>
+        <label>YouTube Shorts <input type="checkbox" id="blockYoutube"></label>
+      </section>
+      <section class="glass">
+        <h2>To get past a block</h2>
+        <label>Wait one minute <input type="radio" name="mode" value="wait"></label>
+        <label>Solve an AIME-style problem <input type="radio" name="mode" value="aime"></label>
+        <label>Stay open for
+          <select id="unlockMinutes">
+            <option value="1">1 min</option>
+            <option value="5">5 min</option>
+            <option value="15">15 min</option>
+          </select>
+        </label>
+      </section>
+      <section class="glass">
+        <h2>Hide on Instagram</h2>
+        <label>Like counts <input type="checkbox" id="hideLikes"></label>
+        <label>View counts <input type="checkbox" id="hideViews"></label>
+        <label>Follower counts <input type="checkbox" id="hideFollowers"></label>
+      </section>
+    </section>
+
+    <section id="stats" role="tabpanel" aria-labelledby="stats-tab" tabindex="0" hidden>
+      <dl class="metrics">
+        <div class="glass metric">
+          <dt>Clicks prevented</dt><dd id="prevented">0</dd>
+        </div>
+        <div class="glass metric">
+          <dt>Problems solved</dt><dd id="solved">0</dd>
+        </div>
+      </dl>
+      <p class="caption">Each time Tendere interrupts an opening counts as one click prevented. Totals stay in this browser.</p>
+    </section>
+  </main>
+  <script src="rules.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

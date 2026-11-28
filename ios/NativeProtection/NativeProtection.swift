@@ -55,6 +55,7 @@ struct NativeProtection {
                 store.shield.applications = nil
                 return false
             }
+            shared.recordShield()
         }
         return true
     }

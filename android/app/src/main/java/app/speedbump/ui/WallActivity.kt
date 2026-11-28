@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +54,7 @@ class WallActivity : ComponentActivity() {
         enableEdgeToEdge()
         app = TargetApp.valueOf(intent.getStringExtra(EXTRA_APP)!!)
         store = SettingsStore(this)
+        if (savedInstanceState == null) store.recordPrevented()
         val settings = store.load()
         isShowing = true
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -60,28 +62,30 @@ class WallActivity : ComponentActivity() {
         })
         setContent {
             AppTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .safeDrawingPadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Text(app.sectionName, style = MaterialTheme.typography.headlineMedium)
-                        when (settings.mode) {
-                            FrictionMode.WAIT_ONE_MINUTE -> WaitWall(onDone = ::unlock)
-                            FrictionMode.AIME_PROBLEM -> AimeWall(loadProblems(this@WallActivity), onDone = ::unlock)
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SpeedbumpBackdrop {
+                        Column(
+                            Modifier.fillMaxSize().safeDrawingPadding()
+                                .verticalScroll(rememberScrollState()).padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            GlassCard {
+                                SpeedbumpHeading("Tendere")
+                                Text(app.sectionName, style = MaterialTheme.typography.titleLarge)
+                                when (settings.mode) {
+                                    FrictionMode.WAIT_ONE_MINUTE -> WaitWall { unlock(solved = false) }
+                                    FrictionMode.AIME_PROBLEM -> AimeWall(loadProblems(this@WallActivity)) { unlock(solved = true) }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                OutlinedButton(onClick = ::giveUp, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Go back")
+                                }
+                                Text(
+                                    "Opens for ${settings.unlockMinutes} min once you get through.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = ::giveUp, modifier = Modifier.fillMaxWidth()) {
-                            Text("Go back")
-                        }
-                        Text(
-                            "Opens for ${settings.unlockMinutes} min once you get through.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                     }
                 }
             }
@@ -99,7 +103,9 @@ class WallActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun unlock() {
+    private fun unlock(solved: Boolean) {
+        if (finished) return
+        if (solved) store.recordSolved()
         store.unlock(app, System.currentTimeMillis())
         SpeedbumpService.instance?.onWallUnlocked()
         finished = true
@@ -136,7 +142,12 @@ private fun WaitWall(onDone: () -> Unit) {
         }
     }
     Text("Still want to go in? Stay on this screen for a minute.")
-    Text("${remaining}s", style = MaterialTheme.typography.displayLarge)
+    Text("${remaining}s", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.secondary)
+    LinearProgressIndicator(
+        progress = { 1f - remaining.toFloat() / Friction.WAIT_SECONDS },
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.secondary,
+    )
     Button(onClick = onDone, enabled = remaining == 0, modifier = Modifier.fillMaxWidth()) {
         Text(if (remaining == 0) "Continue" else "Wait…")
     }

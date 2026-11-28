@@ -1,0 +1,5 @@
+*.xcodeproj/
+Speedbump/Info.plist
+Speedbump/Speedbump.entitlements
+SafariExtension/
+build/
