@@ -58,6 +58,20 @@ test("aime mode shows a problem", async () => {
   p.dom.window.close();
 });
 
+test("reattaches the same wall if the page removes it", async () => {
+  const p = page("https://www.youtube.com/shorts/abc", "");
+  try {
+    const host = p.wall().host;
+    host.remove();
+    await wait(500);
+    assert.ok(host.isConnected);
+    assert.equal(p.wall().host, host);
+    assert.deepEqual(p.events, ["prevented"]);
+  } finally {
+    p.dom.window.close();
+  }
+});
+
 test("counts a blocked visit once and only records a correct math answer", () => {
   const p = page("https://www.instagram.com/reels/", "");
   try {

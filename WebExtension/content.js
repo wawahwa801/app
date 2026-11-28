@@ -58,6 +58,7 @@
       removeWall();
     }
     if (wall) {
+      if (!wall.host.isConnected) document.documentElement.append(wall.host);
       // At document_start the body may arrive after the wall.
       if (document.body && !document.body.inert) {
         document.body.inert = true;
@@ -127,7 +128,7 @@
     const host = element("div");
     host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647";
     const shadow = host.attachShadow({ mode: "closed" });
-    shadow.append(element("style", { textContent: `
+    const styles = `
       :host { color-scheme: light dark; }
       .wall {
         --ink: #292824; --muted: #615c56; --base: #eae7e4; --glass: #fff9f1c9;
@@ -170,7 +171,15 @@
         .wall { --ink: #f7f1ea; --muted: #c6bcb4; --base: #211f1f; --glass: #363130ae;
           --edge: #f3d7c435; --line: #e9cabd53; --accent: #ffac7e; --teal: #8bcfc3; --error: #ff9b93; }
       }
-    ` }));
+    `;
+    if ("adoptedStyleSheets" in shadow && typeof CSSStyleSheet.prototype.replaceSync === "function") {
+      // Safari can refuse a <style> element under the page's content security policy.
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(styles);
+      shadow.adoptedStyleSheets = [sheet];
+    } else {
+      shadow.append(element("style", { textContent: styles }));
+    }
     const inner = element("div", { className: "inner" });
     const dialog = element("div", { className: "wall", tabIndex: -1 }, inner);
     dialog.setAttribute("role", "dialog");
