@@ -58,7 +58,7 @@
       removeWall();
     }
     if (wall) {
-      if (!wall.host.isConnected) document.documentElement.append(wall.host);
+      if (!wall.host.isConnected) mountWall();
       // At document_start the body may arrive after the wall.
       if (document.body && !document.body.inert) {
         document.body.inert = true;
@@ -71,6 +71,7 @@
   function removeWall() {
     if (!wall) return;
     if (wall.inertBody) wall.inertBody.inert = false;
+    wall.dialog.close?.();
     wall.host.remove();
     clearInterval(wall.timer);
     document.removeEventListener("visibilitychange", wall.updateWait);
@@ -110,6 +111,19 @@
     return node;
   }
 
+  function mountWall() {
+    const { host, dialog } = wall;
+    document.documentElement.append(host);
+    if (typeof dialog.showModal === "function") {
+      // Sites can cover a fixed overlay. A modal is placed above document stacking contexts.
+      if (dialog.open) dialog.close();
+      dialog.showModal();
+    } else {
+      dialog.open = true;
+      dialog.focus();
+    }
+  }
+
   function showWall() {
     if (wall) return;
     if (!requestedFont && typeof FontFace === "function") {
@@ -126,25 +140,27 @@
       }
     }
     const host = element("div");
-    host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647";
+    host.style.cssText = "all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;display:block!important";
     const shadow = host.attachShadow({ mode: "closed" });
     const styles = `
       :host { color-scheme: light dark; }
       .wall {
         --ink: #292824; --muted: #615c56; --base: #eae7e4; --glass: #fff9f1c9;
         --edge: #ffffffcf; --line: #493d382e; --accent: #a33e16; --teal: #206b65; --error: #a12922;
-        position: fixed; inset: 0; overflow: auto; overscroll-behavior: contain; box-sizing: border-box;
+        position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+        margin: 0; border: 0; overflow: auto; overscroll-behavior: contain; box-sizing: border-box;
         display: grid; padding: clamp(18px, 5vw, 64px); outline: none;
         background: radial-gradient(ellipse at 13% 6%, #ecab805e, transparent 45%),
           radial-gradient(ellipse at 89% 95%, #5aaaa445, transparent 46%), var(--base);
         color: var(--ink); font: 16px/1.55 -apple-system, system-ui, sans-serif;
       }
+      .wall::backdrop { background: var(--base, #eae7e4); }
       .inner {
         box-sizing: border-box; width: min(100%, 510px); margin: auto; padding: clamp(22px, 5vw, 40px);
         display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--edge); border-radius: 32px;
         background: linear-gradient(145deg, var(--glass), transparent), var(--glass);
-        backdrop-filter: blur(24px); box-shadow: inset 0 1px 0 var(--edge), 0 24px 64px #261d1522;
-        animation: arrive 230ms ease-out both;
+        box-shadow: inset 0 1px 0 var(--edge), 0 24px 64px #261d1522;
+        animation: arrive 230ms ease-out;
       }
       .inner p, h1 { margin: 0; }
       .brand { color: var(--accent); font: 400 clamp(48px, 9vw, 66px)/1.14 "Tendere Sacramento", "Snell Roundhand", cursive; }
@@ -165,7 +181,7 @@
       input { background: var(--glass); color: var(--ink); }
       .error { color: var(--error); }
       .error:empty { display: none; }
-      @keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+      @keyframes arrive { from { transform: translateY(7px); } to { transform: none; } }
       @media (prefers-reduced-motion: reduce) { .inner { animation: none; } button { transition: none; } }
       @media (prefers-color-scheme: dark) {
         .wall { --ink: #f7f1ea; --muted: #c6bcb4; --base: #211f1f; --glass: #363130ae;
@@ -181,24 +197,27 @@
       shadow.append(element("style", { textContent: styles }));
     }
     const inner = element("div", { className: "inner" });
-    const dialog = element("div", { className: "wall", tabIndex: -1 }, inner);
+    const dialog = element("dialog", { className: "wall" }, inner);
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "tendere-blocked-section");
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      goBack();
+    });
     shadow.append(dialog);
     inner.append(element("header", {},
       element("div", { className: "brand", textContent: "Tendere" }),
       element("h1", { id: "tendere-blocked-section", textContent: site === "instagram" ? "Instagram Reels" : "YouTube Shorts" }),
     ));
-    wall = { host, timer: null };
+    wall = { host, dialog, timer: null };
     if (settings.mode === "aime") buildAime(inner);
     else buildWait(inner);
     inner.append(
       element("button", { textContent: "Go back", onclick: goBack }),
       element("small", { textContent: `Opens for ${settings.unlockMinutes} min once you get through.` }),
     );
-    document.documentElement.append(host);
-    dialog.focus();
+    mountWall();
     if (!countedAttempt) {
       countedAttempt = true;
       record("prevented");
